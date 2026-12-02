@@ -635,13 +635,6 @@ function historialCard(m) {
     calendario.addEventListener('click',()=>guardarComidaEnCalendario(m));
     actions.append(calendario);
   }
-  if(fotosDisponibles(m)||(!esProxima(m)&&comidasFotosHabilitadas.has(m.codigo))){
-    const btn=el('button','','▧ Ver fotos');
-    btn.type='button';
-    btn.dataset.galleryOpen='1';
-    btn.addEventListener('click',()=>abrirGaleria(m,btn));
-    actions.append(btn);
-  }
   const web=linkExterno(m.web);
   if(web){
     const a=el('a','','Sitio web ↗');
@@ -649,6 +642,13 @@ function historialCard(m) {
     a.target='_blank';
     a.rel='noopener noreferrer';
     actions.append(a);
+  }
+  if(fotosDisponibles(m)||(!esProxima(m)&&comidasFotosHabilitadas.has(m.codigo))){
+    const btn=el('button','','▧ Ver fotos');
+    btn.type='button';
+    btn.dataset.galleryOpen='1';
+    btn.addEventListener('click',()=>abrirGaleria(m,btn));
+    actions.append(btn);
   }
   const accionesVisibles=actions.querySelectorAll('a,button');
   if(accionesVisibles.length%2===1)accionesVisibles[accionesVisibles.length-1].classList.add('history-action-full');
