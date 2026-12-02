@@ -201,23 +201,40 @@ function refrescarGaleria() {
   if(!galeria)return;
   cancelarPulsacionFoto();
   cerrarOpcionesFoto();
+  const urls=urlsFotos(galeria),hayFotos=urls.length>0;
   const img=document.getElementById('gallery-image');
-  const url=origenFoto(galeria,indice);
+  document.getElementById('gallery-title').textContent=galeria.restaurante;
+  document.getElementById('gallery-upload').hidden=
+    esProxima(galeria)||!comidasFotosHabilitadas.has(galeria.codigo);
+  document.getElementById('gallery-stage').classList.toggle('is-empty',!hayFotos);
+  document.getElementById('gallery-empty').hidden=hayFotos;
+  img.hidden=!hayFotos;
+  for(const id of ['gallery-prev','gallery-next'])
+    document.getElementById(id).hidden=urls.length<2;
+  if(!hayFotos){
+    img.removeAttribute('src');
+    fotoPreparada=null;
+    document.getElementById('gallery-count').textContent='Todavía no hay fotos de esta comida.';
+    return;
+  }
+  indice=Math.max(0,Math.min(indice,urls.length-1));
+  const url=urls[indice];
   img.src=url;
   img.alt=galeria.restaurante+' · Foto '+String(indice+1);
-  document.getElementById('gallery-title').textContent=galeria.restaurante;
   document.getElementById('gallery-count').textContent=
-    'Foto '+String(indice+1)+' de '+String(urlsFotos(galeria).length);
+    'Foto '+String(indice+1)+' de '+String(urls.length);
   prepararFotoActual(url);
 }
 function abrirGaleria(m,boton) {
-  if(!fotosDisponibles(m))return;
+  if(!fotosDisponibles(m)&&!comidasFotosHabilitadas.has(m.codigo))return;
   galeria=m;indice=0;botonAnterior=boton;
+  const estado=document.getElementById('gallery-upload-status');
+  estado.hidden=true;estado.textContent='';
   refrescarGaleria();
   document.getElementById('gallery').showModal();
 }
 function moverFoto(paso) {
-  if(!galeria)return;
+  if(!galeria||!fotosDisponibles(galeria))return;
   indice=(indice+paso+urlsFotos(galeria).length)%urlsFotos(galeria).length;
   refrescarGaleria();
 }
@@ -282,6 +299,46 @@ function prepararGaleria(){
   document.getElementById('gallery-menu-cancel').addEventListener('click',cerrarOpcionesFoto);
   document.getElementById('gallery-original-close').addEventListener('click',()=>original.close());
   original.addEventListener('close',()=>document.getElementById('gallery-original-image').removeAttribute('src'));
+  const subir=document.getElementById('gallery-upload-button');
+  const seleccionar=document.getElementById('gallery-upload-input');
+  const progreso=document.getElementById('gallery-upload-status');
+  subir.addEventListener('click',()=>seleccionar.click());
+  seleccionar.addEventListener('change',async()=>{
+    const archivos=Array.from(seleccionar.files||[]);
+    seleccionar.value='';
+    const comida=galeria;
+    if(!archivos.length||!comida||esProxima(comida)||!comidasFotosHabilitadas.has(comida.codigo))return;
+    subir.disabled=true;
+    progreso.hidden=false;
+    progreso.textContent='Preparando las fotografías…';
+    try{
+      const resultado=await subirFotosCofrade(comida.codigo,archivos,mensaje=>{if(galeria===comida)progreso.textContent=mensaje;});
+      if(resultado.guardadas){
+        let actualizada=true;
+        try{await cargarFotosNuevas();}
+        catch(error){actualizada=false;console.warn('Fotos guardadas, pero no se pudo refrescar la galería',error);}
+        const tarjeta=document.getElementById(comida.codigo);
+        if(tarjeta){
+          const abiertos=[...tarjeta.querySelectorAll('details')].map(d=>d.open);
+          const nueva=historialCard(comida);
+          [...nueva.querySelectorAll('details')].forEach((d,i)=>{d.open=!!abiertos[i];});
+          tarjeta.replaceWith(nueva);
+          if(galeria===comida)botonAnterior=nueva.querySelector('[data-gallery-open]')||botonAnterior;
+        }
+        if(galeria===comida){
+          if(actualizada)refrescarGaleria();
+          progreso.hidden=false;
+          progreso.textContent='✓ '+resultado.guardadas+(resultado.guardadas===1?' foto guardada.':' fotos guardadas.')
+            +(actualizada?' Ya aparecen en la galería.':' Actualiza la página para verlas.')
+            +(resultado.errores.length?' No se pudieron subir: '+resultado.errores.join(' | '):'');
+        }
+      }else if(galeria===comida){
+        progreso.textContent='No se ha subido ninguna foto. '+resultado.errores.join(' | ');
+      }
+    }catch(error){
+      if(galeria===comida)progreso.textContent=error.message||'No se pudieron subir las fotografías.';
+    }finally{subir.disabled=false;}
+  });
   dialog.addEventListener('close',()=>{
     cancelarPulsacionFoto();
     cerrarOpcionesFoto();
@@ -566,7 +623,6 @@ function historialCard(m) {
   contenido.append(resumenAsistencia);
 
   const actions=el('div','history-actions');
-  let avisoFotos=null;
   const maps=el('a','','↗ Cómo llegar');
   maps.href=ubicacion(m);
   maps.target='_blank';
@@ -579,40 +635,12 @@ function historialCard(m) {
     calendario.addEventListener('click',()=>guardarComidaEnCalendario(m));
     actions.append(calendario);
   }
-  if(fotosDisponibles(m)){
+  if(fotosDisponibles(m)||(!esProxima(m)&&comidasFotosHabilitadas.has(m.codigo))){
     const btn=el('button','','▧ Ver fotos');
     btn.type='button';
+    btn.dataset.galleryOpen='1';
     btn.addEventListener('click',()=>abrirGaleria(m,btn));
     actions.append(btn);
-  }
-  if(!esProxima(m)&&comidasFotosHabilitadas.has(m.codigo)){
-    const subir=el('button','photo-upload-button','📷 Añadir fotos');subir.type='button';
-    const seleccionar=el('input');seleccionar.type='file';seleccionar.hidden=true;
-    seleccionar.multiple=true;seleccionar.accept='image/jpeg,image/png,image/webp,image/heic,image/heif';
-    const progreso=el('p','meal-photo-upload-status');progreso.hidden=true;
-    progreso.setAttribute('role','status');progreso.setAttribute('aria-live','polite');
-    subir.addEventListener('click',()=>seleccionar.click());
-    seleccionar.addEventListener('change',async()=>{
-      const archivos=Array.from(seleccionar.files||[]);seleccionar.value='';
-      if(!archivos.length)return;
-      subir.disabled=true;progreso.hidden=false;
-      try{
-        const resultado=await subirFotosCofrade(m.codigo,archivos,mensaje=>{progreso.textContent=mensaje;});
-        if(resultado.guardadas){
-          let actualizada=true;
-          try{await cargarFotosNuevas();}catch(error){actualizada=false;console.warn('Fotos guardadas, pero no se pudo refrescar la galería',error);}
-          const anterior=[...card.querySelectorAll('details')].map(d=>d.open);
-          const nueva=historialCard(m);
-          [...nueva.querySelectorAll('details')].forEach((d,i)=>{d.open=!!anterior[i];});
-          card.replaceWith(nueva);
-          const nota=nueva.querySelector('.meal-photo-upload-status');
-          if(nota){nota.hidden=false;nota.textContent='✓ '+resultado.guardadas+(resultado.guardadas===1?' foto guardada.':' fotos guardadas.')+(actualizada?' Ya aparecen en la galería.':' Actualiza la página para verlas.')+(resultado.errores.length?' No se pudieron subir: '+resultado.errores.join(' | '):'');}
-        }else progreso.textContent='No se ha subido ninguna foto. '+resultado.errores.join(' | ');
-      }catch(error){progreso.textContent=error.message||'No se pudieron subir las fotografías.';}
-      finally{subir.disabled=false;}
-    });
-    actions.append(subir,seleccionar);
-    avisoFotos=progreso;
   }
   const web=linkExterno(m.web);
   if(web){
@@ -625,7 +653,6 @@ function historialCard(m) {
   const accionesVisibles=actions.querySelectorAll('a,button');
   if(accionesVisibles.length%2===1)accionesVisibles[accionesVisibles.length-1].classList.add('history-action-full');
   contenido.append(actions);
-  if(avisoFotos)contenido.append(avisoFotos);
   if(esProxima(m)){
     contenido.append(el('p','agenda-ics-nota','La fecha se guarda como evento de día completo: aún no hay hora registrada.'));
   }
