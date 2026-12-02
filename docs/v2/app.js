@@ -5,6 +5,37 @@ const API = SUPABASE_URL.replace(/\/$/, '') + '/functions/v1/listados-cofradia?c
 let comidas = [];
 let valoracionesDisponibles = new Map();
 let comidasFotosHabilitadas = new Set();
+let meteorologiaComidas = new Map();
+
+// Resumen histórico diario: se muestra la máxima del día, no una temperatura
+// inventada para la hora de la sobremesa.
+function condicionHistorica(codigo) {
+  const c=Number(codigo);
+  if(c===0)return ['☀️','Despejado'];
+  if(c===1)return ['🌤️','Casi despejado'];
+  if(c===2)return ['⛅','Parcialmente nuboso'];
+  if(c===3)return ['☁️','Nublado'];
+  if(c===45||c===48)return ['🌫️','Niebla'];
+  if([51,53,55,56,57].includes(c))return ['🌦️','Llovizna'];
+  if([61,63,65,66,67].includes(c))return ['🌧️','Lluvia'];
+  if([71,73,75,77,85,86].includes(c))return ['🌨️','Nieve'];
+  if([80,81,82].includes(c))return ['🌦️','Chubascos'];
+  if([95,96,99].includes(c))return ['⛈️','Tormenta'];
+  return null;
+}
+function bloqueMeteorologia(m){
+  if(esProxima(m))return null;
+  const dato=meteorologiaComidas.get(m.codigo);
+  if(!dato||!Number.isFinite(Number(dato.temperatura_max)))return null;
+  const condicion=condicionHistorica(dato.codigo_tiempo);
+  if(!condicion)return null;
+  const elemento=el('div','meal-historical-weather');
+  elemento.title='Tiempo histórico aproximado del día, según Open-Meteo. Temperatura máxima diaria; no necesariamente la de la hora de comer.';
+  elemento.append(el('span','meal-weather-icon',condicion[0]));
+  const temperatura=Math.round(Number(dato.temperatura_max));
+  elemento.append(el('span','',temperatura+' °C máx. · '+condicion[1]));
+  return elemento;
+}
 
 function el(tag, clase = '', texto = null) {
   const node = document.createElement(tag);
@@ -588,7 +619,10 @@ function historialCard(m) {
 
   const cabecera=el('div','meal-heading');
   const titulos=el('div','meal-heading-titles');
-  titulos.append(el('span','history-date',fecha(m.fecha)),el('h2','',m.restaurante));
+  titulos.append(el('span','history-date',fecha(m.fecha)));
+  const clima=bloqueMeteorologia(m);
+  if(clima)titulos.append(clima);
+  titulos.append(el('h2','',m.restaurante));
   cabecera.append(titulos);
   if(esProxima(m)) {
     card.classList.add('upcoming-meal');
@@ -791,6 +825,32 @@ async function actualizarValoracionesEnPantalla(){
     }
   }catch(e){console.warn('No se pudieron actualizar las valoraciones',e)}
 }
+async function cargarMeteorologiaEnPantalla(){
+  try{
+    const res=await fetch(SUPABASE_URL.replace(/\/$/,'')+'/functions/v1/meteorologia-comidas',{
+      method:'POST',
+      headers:{apikey:SUPABASE_PUBLISHABLE_KEY,'x-cofrade-token':localStorage.getItem('amp_cofrade_token')||'','Content-Type':'application/json'},
+      body:'{}',cache:'no-store'
+    });
+    if(!res.ok)throw Error('Datos meteorológicos no disponibles ('+res.status+')');
+    const filas=await res.json();
+    if(!Array.isArray(filas))return;
+    meteorologiaComidas=new Map(filas.filter(f=>f?.codigo).map(f=>[f.codigo,f]));
+    for(const m of comidas){
+      const tarjeta=document.getElementById(m.codigo);
+      const titulos=tarjeta?.querySelector('.meal-heading-titles');
+      if(!titulos)continue;
+      const anterior=titulos.querySelector('.meal-historical-weather');
+      const nuevo=bloqueMeteorologia(m);
+      if(anterior){
+        if(nuevo)anterior.replaceWith(nuevo);
+        else anterior.remove();
+      }else if(nuevo){
+        titulos.querySelector('.history-date')?.after(nuevo);
+      }
+    }
+  }catch(error){console.warn('Meteorología histórica no disponible:',error);}
+}
 async function cargarFotosNuevas(){
   const res=await fetch(SUPABASE_URL.replace(/\/$/,'')+'/functions/v1/listados-cofradia?consulta=listar_fotos_comidas_publicas_v2',{
     method:'POST',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,'x-cofrade-token':localStorage.getItem('amp_cofrade_token')||'','Content-Type':'application/json'},body:'{}',cache:'no-store'
@@ -823,6 +883,7 @@ function iniciarRestaurantes(){
   anio.addEventListener('change',pintar);
   limpiar.addEventListener('click',()=>{buscar.value='';anio.value='';pintar();buscar.focus();});
   pintar();
+  void cargarMeteorologiaEnPantalla();
   setInterval(actualizarValoracionesEnPantalla,15000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)actualizarValoracionesEnPantalla()});
   // Las comidas nuevas usan códigos WEB-... además de los históricos RES-0000.
