@@ -113,6 +113,11 @@ button {cursor:pointer}
 .history-date {font-size:11px;color:var(--wine);font-weight:800}
 .rating {font-size:13px;color:#b07b34;letter-spacing:.05em;white-space:nowrap}
 .history-content .address {font-size:12px;line-height:1.5;color:var(--muted);margin:8px 0}
+/* Tiempo de la comida: discreto, sin recuadros ni frases decorativas. */
+.meal-historical-weather{display:flex;align-items:center;gap:5px;margin:6px 0 2px;color:#806b62;font-size:12px;font-weight:650;line-height:1.4;flex-wrap:wrap}
+.meal-weather-icon{font-size:15px;line-height:1;flex:0 0 auto}
+@media(max-width:680px){.meal-historical-weather{font-size:12px;margin:7px 0 3px}}
+
 .history-actions {display:flex;gap:11px;flex-wrap:wrap;margin-top:13px}
 .history-actions button,.history-actions a {min-height:38px;display:inline-flex;align-items:center;justify-content:center;gap:5px;background:#f4e8e0;border:0;color:var(--wine);padding:9px 11px;border-radius:10px;font-size:12px;font-weight:800;text-decoration:none}
 .history-actions button:hover,.history-actions a:hover {background:#ead3c7}
