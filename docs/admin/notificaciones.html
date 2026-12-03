@@ -12,6 +12,44 @@ button,.back,select,input{font:inherit;border:1px solid #ded5c9;border-radius:10
 @media(max-width:650px){main{padding:16px 13px 60px}.card{padding:14px}.kpis,.eventgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.head .back{width:100%;text-align:center}.value{font-size:25px}.member{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 .test-button{display:block;margin:7px 0 0 auto;padding:7px 10px;font-size:12px;color:#8b0000;background:#fff;border:1px solid #d8bfb8;border-radius:8px}.test-button:disabled{opacity:.55;cursor:not-allowed}
 .control-global{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.control-global h2{margin:0 0 4px}.control-global p{margin:5px 0}.control-global .control-action{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.control-global button{font-size:13px}.control-cofrade{margin-top:7px}.pill.paused{background:#f4e3de;color:#963c35}.control-global .hint{flex:1 0 100%;margin:0}.control-global .hint:empty{display:none}.control-cofrade .test-button{margin-left:auto}.control-global .test-button{margin:0}
+/* Listado compacto: una fila por cofrade en pantallas amplias. */
+.members-table{width:100%;border-collapse:collapse;table-layout:auto;font-size:13px;text-align:left}
+.members-table th{padding:10px 8px;background:#f8f5f0;color:#6b6259;font-size:12px;font-weight:800;white-space:nowrap;border-bottom:1px solid #e7e1d8;text-align:left}
+.members-table th:first-child{border-radius:8px 0 0 8px}
+.members-table th:last-child{border-radius:0 8px 8px 0}
+.members-table td{padding:9px 8px;vertical-align:middle;border-bottom:1px solid #eee8e0}
+.members-table tr:last-child td{border-bottom:0}
+.members-table tbody tr:hover{background:#fcfaf7}
+.members-table .name{display:inline}
+.members-table .organizer{display:block;margin-top:3px;white-space:normal}
+.members-table .pill{white-space:nowrap;padding:5px 8px}
+.members-table .send-state{font-size:12px;color:#26754e;white-space:nowrap}
+.members-table .send-state.suspended{color:#963c35}
+.members-table .num{text-align:center;font-variant-numeric:tabular-nums}
+.members-table .updated{color:#746d66;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.members-table .actions-cell{text-align:right}
+.members-table .row-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:nowrap}
+.members-table .test-button{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;margin:0;padding:7px 8px;min-height:32px;font-size:11px}
+.members-table .empty-row{text-align:center;padding:18px;color:#746d66}
+@media(min-width:901px){.members-table th:first-child{width:20%}.members-table th:last-child{width:235px}.members-table .num{width:72px}}
+@media(max-width:900px){
+ .members-table,.members-table tbody{display:block;width:100%}
+ .members-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .members-table tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px 12px;padding:12px 0;border-bottom:1px solid #eee8e0;align-items:center}
+ .members-table tr:last-child{border-bottom:0}
+ .members-table td{display:block;padding:0;border:0;min-width:0}
+ .members-table .permission-cell{text-align:right}
+ .members-table .send-state{white-space:normal}
+ .members-table .num{text-align:right;width:auto;color:#746d66;font-size:12px}
+ .members-table .num::before{content:"Dispositivos: "}
+ .members-table .updated{white-space:normal}
+ .members-table .updated:not(.no-date)::before{content:"Actualizado: "}
+ .members-table .updated.no-date{display:none}
+ .members-table .actions-cell{grid-column:1/-1}
+ .members-table .row-actions{justify-content:flex-end;flex-wrap:wrap}
+ .members-table .test-button{font-size:12px;min-height:36px;padding:8px 10px}
+ .members-table .empty-row{grid-column:1/-1}
+}
 </style></head><body>
 <main><div class="head"><div><h1>🔔 Notificaciones</h1><p class="muted">Avisos automáticos al móvil · Control de dispositivos y envíos.</p></div></div>
 <p id="status" class="status muted" role="status" aria-live="polite">Comprobando acceso…</p>
@@ -56,27 +94,37 @@ async function cambiarControl(permitido,m=null){
 function render(){
  const q=norm($("buscar").value.trim()),f=$("filtro").value;
  const rows=miembros.filter(m=>norm(m.nombre).includes(q)&&(f==="todos"||(f==="activos"&&m.dispositivos>0)||(f==="inactivos"&&m.dispositivos===0)||(f==="organizadores"&&m.organizador)||(f==="pausados"&&(!globalPermitido||pausados.has(m.id)))));
- const fragment=document.createDocumentFragment();
+ const table=elem("table","members-table");
+ table.setAttribute("aria-label","Estado de notificaciones por cofrade");
+ const head=table.createTHead(),header=head.insertRow();
+ for(const [label,cl] of [["Cofrade",""],["Permiso",""],["Envío",""],["Disp.","num"],["Actualizado",""],["Acciones","actions-cell"]]){
+   const th=elem("th",cl,label);th.scope="col";if(label==="Disp.")th.title="Dispositivos registrados";header.append(th);
+ }
+ const body=table.createTBody();
  for(const m of rows){
-   const row=elem("div","member"),left=elem("div"),right=elem("div","state");
-   left.append(elem("div","name",m.nombre));
-   if(m.organizador)left.append(elem("span","organizer","Próximo organizador"));
+   const row=body.insertRow(),nombre=row.insertCell();
+   nombre.append(elem("div","name",m.nombre));
+   if(m.organizador)nombre.append(elem("span","organizer","Próximo organizador"));
    const pausado=pausados.has(m.id),permitido=globalPermitido&&!pausado;
-   right.append(elem("span","pill"+(m.dispositivos>0?" active":""),m.dispositivos>0?"Permiso registrado":"Sin permiso"));
-   right.append(elem("div","meta",pausado?"Envío individual suspendido":!globalPermitido?"Envío general suspendido":"Envío permitido"));
+   const permiso=row.insertCell();permiso.className="permission-cell";
+   permiso.append(elem("span","pill"+(m.dispositivos>0?" active":""),m.dispositivos>0?"Registrado":"Sin permiso"));
+   const envio=row.insertCell();envio.className="send-state"+(permitido?"":" suspended");
+   envio.textContent=pausado?"Suspendido individual":!globalPermitido?"Suspendido general":"Permitido";
+   const dispositivos=row.insertCell();dispositivos.className="num";dispositivos.textContent=String(m.dispositivos);
+   const actualizado=row.insertCell();actualizado.className="updated"+(m.ultima_actualizacion?"":" no-date");
+   actualizado.textContent=fecha(m.ultima_actualizacion);
+   const acciones=row.insertCell();acciones.className="actions-cell";const botones=elem("div","row-actions");acciones.append(botones);
    const control=elem("button","test-button control-cofrade",pausado?"Permitir envíos":"Suspender envíos");
    control.type="button";control.disabled=!controlCargado||guardando||enviando;
    control.setAttribute("aria-label",(pausado?"Permitir":"Suspender")+" envíos a "+m.nombre);
-   control.addEventListener("click",()=>cambiarControl(pausado,m));right.append(control);
-   if(m.dispositivos>0)right.append(elem("div","meta",m.dispositivos+" dispositivo"+(m.dispositivos===1?"":"s")),elem("div","meta","Actualizado: "+fecha(m.ultima_actualizacion)));
+   control.addEventListener("click",()=>cambiarControl(pausado,m));botones.append(control);
    if(m.dispositivos>0){
      const prueba=elem("button","test-button","Enviar prueba");prueba.type="button";prueba.disabled=enviando||guardando||!controlCargado||!permitido;prueba.setAttribute("aria-label","Enviar notificación de prueba a "+m.nombre);
-     prueba.addEventListener("click",()=>enviarPrueba(m));right.append(prueba);
+     prueba.addEventListener("click",()=>enviarPrueba(m));botones.append(prueba);
    }
-   row.append(left,right);fragment.append(row);
  }
- if(!rows.length)fragment.append(elem("p","muted","No hay cofrades para este filtro."));
- $("lista").replaceChildren(fragment);
+ if(!rows.length){const cell=body.insertRow().insertCell();cell.colSpan=6;cell.className="empty-row";cell.textContent="No hay cofrades para este filtro.";}
+ $("lista").replaceChildren(table);
 }
 async function enviarPrueba(m){
  if(enviando||guardando||!controlCargado||!globalPermitido||pausados.has(m.id))return;enviando=true;pintarControl();render();
