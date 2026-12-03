@@ -61,14 +61,14 @@ export async function iniciarAvisosPush(token,prefijo="org-push"){
     estado.textContent="Debes permitir las notificaciones de A Mesa Puesta desde Ajustes del dispositivo.";
     return;
   }
-  let activo=false,bloqueado=false,registro=null,suscripcion=null;
+  let activo=false,pausado=false,bloqueado=false,registro=null,suscripcion=null;
   function pintar(){
     boton.disabled=bloqueado;
     boton.textContent=bloqueado?"Configurando…":enMenu?(activo?"🔕 Desactivar avisos":"🔔 Activar avisos"):(activo?"Desactivar":"Activar");
     boton.setAttribute("aria-label",bloqueado?"Configurando avisos":activo?"Desactivar avisos al móvil":"Activar avisos al móvil");
     boton.dataset.active=String(activo);
     if(titulo)titulo.textContent=activo?"🔔 Avisos activos":"🔔 Avisos al móvil";
-    if(!estado.dataset.error)estado.textContent="";
+    if(!estado.dataset.error)estado.textContent=activo&&pausado?"Tienes los avisos autorizados, pero los envíos están suspendidos por Administración.":"";
   }
   function errorUsuario(error){
     estado.dataset.error="1";
@@ -82,6 +82,7 @@ export async function iniciarAvisosPush(token,prefijo="org-push"){
     if(suscripcion&&Notification.permission==="granted"){
       const result=await pedir("status",token,{endpoint:suscripcion.endpoint});
       activo=result.enabled===true;
+      pausado=result.paused===true;
     }
   }catch(error){errorUsuario(error)}
   pintar();
@@ -117,11 +118,11 @@ export async function iniciarAvisosPush(token,prefijo="org-push"){
         const json=suscripcion.toJSON();
         if(!json.endpoint||!json.keys?.p256dh||!json.keys?.auth)
           throw Error("El navegador no ha generado una suscripción válida.");
-        await pedir("subscribe",token,{
+        const alta=await pedir("subscribe",token,{
           endpoint:json.endpoint,
           keys:{p256dh:json.keys.p256dh,auth:json.keys.auth}
         });
-        activo=true;
+        activo=true;pausado=alta.paused===true;
       }
     }catch(error){errorUsuario(error)}
     finally{bloqueado=false;pintar();}
