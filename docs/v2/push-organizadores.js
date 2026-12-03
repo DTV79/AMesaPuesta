@@ -1,0 +1,120 @@
+// Avisos Web Push: permiso explícito por dispositivo, sin acciones de envío manuales.
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./config.js";
+
+const endpoint=SUPABASE_URL.replace(/\/$/,"")+"/functions/v1/push-cofradia";
+const $=id=>document.getElementById(id);
+function bytesClave(valor){
+  const normal=valor.replace(/-/g,"+").replace(/_/g,"/");
+  const bin=atob(normal+"=".repeat((4-normal.length%4)%4));
+  return Uint8Array.from(bin,c=>c.charCodeAt(0));
+}
+async function pedir(accion,token,datos={}){
+  const respuesta=await fetch(endpoint,{
+    method:"POST",cache:"no-store",
+    headers:{"Content-Type":"application/json","apikey":SUPABASE_PUBLISHABLE_KEY,
+      "x-cofrade-token":token},
+    body:JSON.stringify({action:accion,...datos}),
+  });
+  const cuerpo=await respuesta.json().catch(()=>({}));
+  if(!respuesta.ok)throw Error(cuerpo.error||"No se pudo configurar el aviso");
+  return cuerpo;
+}
+const esAppleMovil=()=>/iPhone|iPad|iPod/i.test(navigator.userAgent)||
+  (navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const comoApp=()=>window.matchMedia("(display-mode: standalone)").matches||
+  window.navigator.standalone===true;
+function soportado(){
+  return window.isSecureContext && "serviceWorker" in navigator &&
+    "PushManager" in window && "Notification" in window;
+}
+function mensaje(error){
+  if(error?.name==="NotAllowedError")return "El móvil ha bloqueado los avisos. Revisa los permisos de notificaciones.";
+  if(error?.name==="AbortError")return "No se pudo activar en este momento. Prueba de nuevo.";
+  return error?.message||"No se pudieron configurar los avisos.";
+}
+export async function iniciarAvisosPush(token){
+  const boton=$("org-push-toggle"),estado=$("org-push-status");
+  if(!boton||!estado)return;
+  if(!soportado()){
+    boton.textContent="Avisos no disponibles";
+    boton.disabled=true;
+    estado.textContent="Este navegador no admite notificaciones Push. Prueba con la aplicación instalada en un iPhone o con Chrome en Android.";
+    return;
+  }
+  if(esAppleMovil()&&!comoApp()){
+    boton.textContent="Instala la aplicación";
+    boton.disabled=true;
+    estado.textContent="En iPhone o iPad, abre la Cofradía desde su icono de la pantalla de inicio para poder activar avisos.";
+    return;
+  }
+  if(Notification.permission==="denied"){
+    boton.textContent="Avisos bloqueados";
+    boton.disabled=true;
+    estado.textContent="Debes permitir las notificaciones de A Mesa Puesta desde Ajustes del dispositivo.";
+    return;
+  }
+  let activo=false,bloqueado=false,registro=null,suscripcion=null;
+  function pintar(){
+    boton.disabled=bloqueado;
+    boton.textContent=bloqueado?"Configurando…":activo?"🔕 Desactivar avisos":"🔔 Activar avisos";
+    if(!bloqueado&&activo)estado.textContent="Avisos activados en este dispositivo. Te avisaremos de nuevas notas y tareas del otro organizador.";
+    else if(!bloqueado&&!estado.dataset.error)estado.textContent="Actívalos una sola vez en cada móvil que quieras recibir avisos.";
+  }
+  function errorUsuario(error){
+    estado.dataset.error="1";
+    estado.textContent=mensaje(error);
+    console.warn("No se pudieron configurar los avisos",error);
+  }
+  try{
+    registro=await navigator.serviceWorker.register("../amp-push-sw.js",{scope:"../",updateViaCache:"none"});
+    await navigator.serviceWorker.ready;
+    suscripcion=await registro.pushManager.getSubscription();
+    if(suscripcion&&Notification.permission==="granted"){
+      const result=await pedir("status",token,{endpoint:suscripcion.endpoint});
+      activo=result.enabled===true;
+    }
+  }catch(error){errorUsuario(error)}
+  pintar();
+  boton.addEventListener("click",async()=>{
+    if(bloqueado)return;
+    const desactivar=activo;
+    // IMPORTANTE: pedir permiso en el propio gesto, antes de cualquier await.
+    const permiso=desactivar||Notification.permission!=="default"
+      ?Promise.resolve(Notification.permission)
+      :Notification.requestPermission();
+    bloqueado=true;delete estado.dataset.error;pintar();
+    try{
+      if(desactivar){
+        if(!suscripcion)throw Error("La suscripción ya no existe en este dispositivo.");
+        await pedir("unsubscribe",token,{endpoint:suscripcion.endpoint});
+        await suscripcion.unsubscribe();
+        suscripcion=null;activo=false;
+        estado.textContent="Avisos desactivados en este dispositivo.";
+        estado.dataset.error="1"; // conserva este texto en pintar()
+      }else{
+        if(await permiso!=="granted")
+          throw Error("No se ha autorizado el envío de notificaciones.");
+        const clave=await pedir("public-key",token);
+        if(!registro){
+          registro=await navigator.serviceWorker.register("../amp-push-sw.js",{scope:"../",updateViaCache:"none"});
+          await navigator.serviceWorker.ready;
+        }
+        suscripcion=await registro.pushManager.getSubscription();
+        if(!suscripcion){
+          suscripcion=await registro.pushManager.subscribe({
+            userVisibleOnly:true,applicationServerKey:bytesClave(clave.publicKey)
+          });
+        }
+        const json=suscripcion.toJSON();
+        if(!json.endpoint||!json.keys?.p256dh||!json.keys?.auth)
+          throw Error("El navegador no ha generado una suscripción válida.");
+        await pedir("subscribe",token,{
+          endpoint:json.endpoint,
+          keys:{p256dh:json.keys.p256dh,auth:json.keys.auth}
+        });
+        activo=true;
+      }
+    }catch(error){errorUsuario(error)}
+    finally{bloqueado=false;pintar();}
+  });
+}
