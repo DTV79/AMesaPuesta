@@ -35,20 +35,26 @@ function mensaje(error){
 export async function iniciarAvisosPush(token){
   const boton=$("org-push-toggle"),estado=$("org-push-status");
   if(!boton||!estado)return;
-  if(!soportado()){
-    boton.textContent="Avisos no disponibles";
+  const info=$("org-push-help-toggle"),ayuda=$("org-push-help"),titulo=$("org-push-title");
+  if(info&&ayuda)info.onclick=()=>{
+    const abierto=info.getAttribute("aria-expanded")==="true";
+    info.setAttribute("aria-expanded",String(!abierto));
+    ayuda.hidden=abierto;
+  };
+  if(!soportado()&&!(esAppleMovil()&&!comoApp())){
+    boton.textContent="No disponibles";
     boton.disabled=true;
     estado.textContent="Este navegador no admite notificaciones Push. Prueba con la aplicación instalada en un iPhone o con Chrome en Android.";
     return;
   }
   if(esAppleMovil()&&!comoApp()){
-    boton.textContent="Instala la aplicación";
+    boton.textContent="Instalar app";
     boton.disabled=true;
     estado.textContent="En iPhone o iPad, abre la Cofradía desde su icono de la pantalla de inicio para poder activar avisos.";
     return;
   }
   if(Notification.permission==="denied"){
-    boton.textContent="Avisos bloqueados";
+    boton.textContent="Bloqueados";
     boton.disabled=true;
     estado.textContent="Debes permitir las notificaciones de A Mesa Puesta desde Ajustes del dispositivo.";
     return;
@@ -56,9 +62,11 @@ export async function iniciarAvisosPush(token){
   let activo=false,bloqueado=false,registro=null,suscripcion=null;
   function pintar(){
     boton.disabled=bloqueado;
-    boton.textContent=bloqueado?"Configurando…":activo?"🔕 Desactivar avisos":"🔔 Activar avisos";
-    if(!bloqueado&&activo)estado.textContent="Avisos activados en este dispositivo. Te avisaremos de nuevas notas y tareas del otro organizador.";
-    else if(!bloqueado&&!estado.dataset.error)estado.textContent="Actívalos una sola vez en cada móvil que quieras recibir avisos.";
+    boton.textContent=bloqueado?"Configurando…":activo?"Desactivar":"Activar";
+    boton.setAttribute("aria-label",bloqueado?"Configurando avisos":activo?"Desactivar avisos al móvil":"Activar avisos al móvil");
+    boton.dataset.active=String(activo);
+    if(titulo)titulo.textContent=activo?"🔔 Avisos activos":"🔔 Avisos al móvil";
+    if(!estado.dataset.error)estado.textContent="";
   }
   function errorUsuario(error){
     estado.dataset.error="1";
@@ -89,8 +97,7 @@ export async function iniciarAvisosPush(token){
         await pedir("unsubscribe",token,{endpoint:suscripcion.endpoint});
         await suscripcion.unsubscribe();
         suscripcion=null;activo=false;
-        estado.textContent="Avisos desactivados en este dispositivo.";
-        estado.dataset.error="1"; // conserva este texto en pintar()
+        estado.textContent="";
       }else{
         if(await permiso!=="granted")
           throw Error("No se ha autorizado el envío de notificaciones.");
