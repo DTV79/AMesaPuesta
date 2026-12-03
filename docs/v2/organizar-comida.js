@@ -1,5 +1,5 @@
 import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from './config.js';
-import {iniciarAvisosPush} from './push-organizadores.js';
+import {iniciarAvisosPush} from './push-organizadores.js?v=20261203-push-compacto';
 
 const $=id=>document.getElementById(id);
 const token=localStorage.getItem('amp_cofrade_token')||'';
