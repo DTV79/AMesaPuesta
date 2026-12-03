@@ -1,4 +1,5 @@
 import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from './config.js';
+import {iniciarAvisosPush} from './push-organizadores.js';
 
 const $=id=>document.getElementById(id);
 const token=localStorage.getItem('amp_cofrade_token')||'';
@@ -737,7 +738,7 @@ ajustarCabeceraOrganizacion();
 if(cabeceraOrganizacion&&'ResizeObserver' in window)
   new ResizeObserver(ajustarCabeceraOrganizacion).observe(cabeceraOrganizacion);
 window.addEventListener('resize',ajustarCabeceraOrganizacion,{passive:true});
-mostrarPestanaOrganizacion('votaciones');
+mostrarPestanaOrganizacion(location.hash==='#anotaciones'?'anotaciones':'votaciones');
 
 (async()=>{
   try{
@@ -750,6 +751,7 @@ mostrarPestanaOrganizacion('votaciones');
     agregarFecha();agregarFecha();
     pintar();await cargarEncuestasExtra();
     ponerOculto('org-loading',true);ponerOculto('org-content',false);
+    void iniciarAvisosPush(token);
     void sincronizarContadorAnotaciones();
     const sincronizar=()=>actualizarMensajes().catch(()=>{});
     setInterval(sincronizar,15000);
