@@ -1,5 +1,4 @@
 import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY} from './config.js';
-import {iniciarAvisosPush} from './push-organizadores.js?v=20261203-push-compacto';
 
 const $=id=>document.getElementById(id);
 const token=localStorage.getItem('amp_cofrade_token')||'';
@@ -751,7 +750,6 @@ mostrarPestanaOrganizacion(location.hash==='#anotaciones'?'anotaciones':'votacio
     agregarFecha();agregarFecha();
     pintar();await cargarEncuestasExtra();
     ponerOculto('org-loading',true);ponerOculto('org-content',false);
-    void iniciarAvisosPush(token);
     void sincronizarContadorAnotaciones();
     const sincronizar=()=>actualizarMensajes().catch(()=>{});
     setInterval(sincronizar,15000);
