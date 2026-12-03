@@ -85,9 +85,13 @@ AS $$
 DECLARE v_tipo text; v_autor uuid; v_id bigint; v_config jsonb;
 BEGIN
  IF TG_OP<>'INSERT' THEN RETURN NEW; END IF;
- v_tipo:= CASE WHEN TG_TABLE_NAME='comentarios_preparativos_comida'
-               THEN 'comentario' ELSE 'tarea' END;
- v_autor:=CASE WHEN v_tipo='comentario' THEN NEW.autor_id ELSE NEW.creada_por END;
+ IF TG_TABLE_NAME='comentarios_preparativos_comida' THEN
+   v_tipo:='comentario';
+   v_autor:=NEW.autor_id;
+ ELSE
+   v_tipo:='tarea';
+   v_autor:=NEW.creada_por;
+ END IF;
  IF v_autor IS NULL OR NOT EXISTS(
    SELECT 1 FROM public.proximos_organizadores p
    WHERE p.clave=1 AND p.publicado AND p.preparacion_id=NEW.preparacion_id
