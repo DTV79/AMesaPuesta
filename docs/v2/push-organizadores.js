@@ -118,3 +118,15 @@ export async function iniciarAvisosPush(token){
     finally{bloqueado=false;pintar();}
   });
 }
+
+/** Al salir de la Cofradía, este dispositivo deja de recibir avisos de esa cuenta. */
+export async function cancelarAvisosAlSalir(token){
+  if(!soportado())return;
+  try{
+    const registro=await navigator.serviceWorker.getRegistration("../");
+    const suscripcion=await registro?.pushManager.getSubscription();
+    if(!suscripcion)return;
+    try{await pedir("unsubscribe",token,{endpoint:suscripcion.endpoint});}
+    finally{await suscripcion.unsubscribe();}
+  }catch(error){console.warn("No se pudieron cancelar los avisos al salir",error);}
+}
