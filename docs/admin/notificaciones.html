@@ -10,19 +10,20 @@ h1{font-size:clamp(25px,4vw,34px);margin:0}h2{font-size:20px;margin:0 0 12px}.mu
 button,.back,select,input{font:inherit;border:1px solid #ded5c9;border-radius:10px;padding:11px 13px;background:#fff;color:inherit;min-width:0}button,.back{font-weight:750;cursor:pointer;text-decoration:none}.primary{background:#8b0000;color:#fff;border-color:#8b0000}button:disabled{opacity:.6;cursor:wait}.tools{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}.tools input{flex:1 1 190px}.tools select{flex:1 1 130px}
 .member{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:8px;border-top:1px solid #eee8e0;padding:13px 0}.name{font-weight:800;overflow-wrap:anywhere}.meta{font-size:13px;color:#746d66;margin-top:4px;line-height:1.45}.state{text-align:right}.pill{display:inline-block;font-size:12px;font-weight:800;padding:6px 9px;border-radius:99px;background:#f7ecdb;color:#805c27}.pill.active{background:#e8f4eb;color:#256344}.organizer{display:inline-block;margin-top:5px;font-size:11px;font-weight:800;color:#8b0000}.eventgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.eventgrid strong{display:block;font-size:22px;margin-top:6px}.status{min-height:20px;font-size:13px}.hint{font-size:13px;line-height:1.5;color:#746d66}.error{color:#a23c35;font-weight:750}
 @media(max-width:650px){main{padding:16px 13px 60px}.card{padding:14px}.kpis,.eventgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.head .back{width:100%;text-align:center}.value{font-size:25px}.member{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.test-button{display:block;margin:7px 0 0 auto;padding:7px 10px;font-size:12px;color:#8b0000;background:#fff;border:1px solid #d8bfb8;border-radius:8px}.test-button:disabled{opacity:.55;cursor:not-allowed}
 </style></head><body>
-<main><div class="head"><div><h1>🔔 Notificaciones</h1><p class="muted">Avisos automáticos al móvil · Control de dispositivos y envíos.</p></div><a class="back" href="index.html">← Volver al menú</a></div>
+<main><div class="head"><div><h1>🔔 Notificaciones</h1><p class="muted">Avisos automáticos al móvil · Control de dispositivos y envíos.</p></div></div>
 <p id="status" class="status muted" role="status" aria-live="polite">Comprobando acceso…</p>
 <div id="contenido" hidden>
 <section class="kpis" aria-label="Resumen"><div class="card"><div class="muted">Cofrades activos</div><div class="value" id="total">—</div></div><div class="card"><div class="muted">Con avisos activos</div><div class="value ok" id="activos">—</div></div><div class="card"><div class="muted">Sin activar</div><div class="value warn" id="inactivos">—</div></div><div class="card"><div class="muted">Dispositivos activos</div><div class="value" id="dispositivos">—</div></div></section>
-<section class="card"><h2>Estado por cofrade</h2><p class="hint">Actualmente los avisos se utilizan para las tareas y anotaciones de los organizadores. Una suscripción activa indica que el dispositivo está registrado; no garantiza que el móvil muestre todos los avisos.</p><div class="tools"><input type="search" id="buscar" placeholder="Buscar cofrade…" aria-label="Buscar cofrade"><select id="filtro" aria-label="Filtrar cofrades"><option value="todos">Todos</option><option value="activos">Avisos activos</option><option value="inactivos">Sin activar</option><option value="organizadores">Próximos organizadores</option></select><button class="primary" id="actualizar" type="button">Actualizar</button></div><div id="lista" aria-live="polite"></div></section>
+<section class="card"><h2>Estado por cofrade</h2><p class="hint">Envía un aviso de prueba a cualquier cofrade con avisos activos. Los avisos automáticos de tareas y anotaciones siguen reservados a los organizadores.</p><div class="tools"><input type="search" id="buscar" placeholder="Buscar cofrade…" aria-label="Buscar cofrade"><select id="filtro" aria-label="Filtrar cofrades"><option value="todos">Todos</option><option value="activos">Avisos activos</option><option value="inactivos">Sin activar</option><option value="organizadores">Próximos organizadores</option></select><button class="primary" id="actualizar" type="button">Actualizar</button></div><p id="prueba-status" class="hint" role="status" aria-live="polite" hidden></p><div id="lista" aria-live="polite"></div></section>
 <section class="card"><h2>Actividad de los avisos de organización</h2><div class="eventgrid"><div><span class="muted">Eventos registrados</span><strong id="eventos">—</strong></div><div><span class="muted">Procesados</span><strong id="finalizados">—</strong></div><div><span class="muted">Pendientes</span><strong id="pendientes">—</strong></div><div><span class="muted">Reintentos agotados</span><strong id="agotados">—</strong></div></div><p id="ultimo" class="hint"></p><p class="hint">Procesado significa que el servidor terminó de gestionar el evento; puede no haber un destinatario suscrito o haber fallado la entrega. No confirma la lectura del aviso. Por privacidad no se muestran las anotaciones, tareas ni las claves de los dispositivos.</p></section>
-<section class="card"><h2>Cómo activar los avisos</h2><p class="muted">iPhone: añadir A Mesa Puesta a la pantalla de inicio y abrirla desde su icono (iOS 16.4 o posterior). Android: abrir la web en un navegador compatible, preferiblemente como aplicación instalada. Entrar en Tareas y anotaciones, pulsar Activar avisos y aceptar el permiso del móvil.</p><p class="hint">Cerrar la aplicación no cancela los avisos. Cerrar sesión expresamente sí da de baja la suscripción de ese dispositivo.</p></section></div></main>
+<section class="card"><h2>Cómo activar los avisos</h2><p class="muted">iPhone: añadir A Mesa Puesta a la pantalla de inicio y abrirla desde su icono (iOS 16.4 o posterior). Android: abrir la web en un navegador compatible, preferiblemente como aplicación instalada. Entrar en Mi Pizarra, pulsar Activar en Avisos al móvil y aceptar el permiso del dispositivo.</p><p class="hint">Cerrar la aplicación o dejar que caduque la sesión no cancela los avisos. Pulsar «Cerrar sesión» en el menú del cofrade sí da de baja la suscripción de ese dispositivo.</p></section></div></main>
 <script type="module">
 import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.95.0/+esm";
 const sb=createClient("https://wmfcpnihymiiwgpvbngj.supabase.co","sb_publishable_ij3sYbyMrLI2B34OOYt6JA_Aez1R2cJ");
 const $=id=>document.getElementById(id);
-let miembros=[];
+let miembros=[],enviando=false;
 const fmt=new Intl.DateTimeFormat("es-ES",{timeZone:"Europe/Madrid",day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 const fecha=v=>v?fmt.format(new Date(v)):"—";
 const norm=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
@@ -37,10 +38,30 @@ function render(){
    if(m.organizador)left.append(elem("span","organizer","Próximo organizador"));
    right.append(elem("span","pill"+(m.dispositivos>0?" active":""),m.dispositivos>0?"Activadas":"Sin activar"));
    if(m.dispositivos>0)right.append(elem("div","meta",m.dispositivos+" dispositivo"+(m.dispositivos===1?"":"s")),elem("div","meta","Actualizado: "+fecha(m.ultima_actualizacion)));
+   if(m.dispositivos>0){
+     const prueba=elem("button","test-button","Enviar prueba");prueba.type="button";prueba.disabled=enviando;prueba.setAttribute("aria-label","Enviar notificación de prueba a "+m.nombre);
+     prueba.addEventListener("click",()=>enviarPrueba(m));right.append(prueba);
+   }
    row.append(left,right);fragment.append(row);
  }
  if(!rows.length)fragment.append(elem("p","muted","No hay cofrades para este filtro."));
  $("lista").replaceChildren(fragment);
+}
+async function enviarPrueba(m){
+ if(enviando)return;enviando=true;render();
+ const aviso=$("prueba-status");aviso.hidden=false;aviso.className="hint";aviso.textContent="Enviando prueba a "+m.nombre+"…";
+ try{
+   const {data:{session}}=await sb.auth.getSession();if(!session){location.replace("index.html");return}
+   const r=await fetch("https://wmfcpnihymiiwgpvbngj.supabase.co/functions/v1/push-cofradia",{
+     method:"POST",cache:"no-store",headers:{"Content-Type":"application/json","apikey":"sb_publishable_ij3sYbyMrLI2B34OOYt6JA_Aez1R2cJ","Authorization":"Bearer "+session.access_token},
+     body:JSON.stringify({action:"admin-test",cofrade_id:m.id})
+   });
+   const d=await r.json().catch(()=>({}));if(!r.ok||!d.ok)throw Error(d.error||"No se pudo enviar la prueba.");
+   aviso.className=d.enviados>0?"hint ok":"hint error";
+   aviso.textContent=d.enviados>0?"Prueba para "+m.nombre+": aceptada por el servicio de notificaciones en "+d.enviados+" de "+d.dispositivos+" dispositivo(s). Comprueba la recepción en el móvil.":"No se ha podido entregar la prueba a "+m.nombre+". Revisa los permisos y la suscripción.";
+   if(d.invalidos>0)await cargar();
+ }catch(e){aviso.className="hint error";aviso.textContent=e.message||"No se pudo enviar la prueba."}
+ finally{enviando=false;render()}
 }
 async function cargar(){
  $("actualizar").disabled=true;$("status").className="status muted";$("status").textContent="Actualizando…";
