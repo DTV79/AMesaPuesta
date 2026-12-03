@@ -52,6 +52,11 @@ async function cofrade(token:string){
   if(fallo||!miembro)return null;
   return {id:String(miembro.id)};
 }
+async function envioPermitido(id:string,evento:number|null=null){
+  const {data,error}=await db.rpc("push_envio_permitido_servidor",{p_cofrade_id:id,p_evento:evento});
+  if(error)throw error;
+  return data===true;
+}
 async function registro(req:Request,body:Record<string,unknown>){
   const actor=await cofrade(req.headers.get("x-cofrade-token")||"");
   if(!actor)return responder({error:"Solo los cofrades activos pueden configurar estos avisos"},403);
@@ -66,7 +71,7 @@ async function registro(req:Request,body:Record<string,unknown>){
     const {data,error}=await db.from("push_suscripciones_organizacion")
       .select("id").eq("endpoint",endpoint).eq("cofrade_id",actor.id).eq("activo",true).maybeSingle();
     if(error)throw error;
-    return responder({enabled:!!data});
+    return responder({enabled:!!data,paused:!(await envioPermitido(actor.id))});
   }
   if(accion==="subscribe"){
     const keys=body.keys as Record<string,unknown>|null;
@@ -85,7 +90,7 @@ async function registro(req:Request,body:Record<string,unknown>){
       const ids=todos.slice(8).map(x=>x.id);
       if(ids.length)await db.from("push_suscripciones_organizacion").delete().in("id",ids);
     }
-    return responder({enabled:true});
+    return responder({enabled:true,paused:!(await envioPermitido(actor.id))});
   }
   if(accion==="unsubscribe"){
     const {error}=await db.from("push_suscripciones_organizacion")
@@ -141,6 +146,7 @@ async function pruebaAdmin(req:Request,body:Record<string,unknown>){
     .eq("id",id).is("fecha_baja",null).maybeSingle();
   if(fallo)throw fallo;
   if(!miembro)return responder({error:"Cofrade no activo"},404);
+  if(!await envioPermitido(id))return responder({error:"Los envíos están suspendidos por Administración."},409);
   const {data:suscripciones,error}=await db.from("push_suscripciones_organizacion")
     .select("id,cofrade_id,endpoint,p256dh,auth").eq("cofrade_id",id).eq("activo",true).limit(8);
   if(error)throw error;
@@ -180,6 +186,13 @@ async function despachar(req:Request,body:Record<string,unknown>){
     await db.from("push_eventos_organizacion").update({
       finalizado_en:new Date().toISOString(),resultado:"organizacion ya no vigente"
     }).eq("id",id);
+    return responder({ok:true,ignored:true});
+  }
+  if(!await envioPermitido(receptor,id)){
+    const {error:falloPausa}=await db.from("push_eventos_organizacion").update({
+      finalizado_en:new Date().toISOString(),resultado:"envio suspendido por administracion"
+    }).eq("id",id);
+    if(falloPausa)throw falloPausa;
     return responder({ok:true,ignored:true});
   }
   const {data:suscripciones,error:errorSuscripciones}=await db
