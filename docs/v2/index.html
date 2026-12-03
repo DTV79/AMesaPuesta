@@ -11,38 +11,10 @@
   <link rel="stylesheet" href="./styles.css?v=20261123-aviso-anotaciones-en-linea">
   <script src="./scroll-top.js" defer></script>
   <script type="module" src="./app.js?v=20261117-acceso-valorar"></script>
-  <script defer src="./acceso-cofrade.js"></script>
+  <script defer src="./acceso-cofrade.js?v=20261203-menu-avisos"></script>
   <script defer src="./mi-pizarra.js?v=20261123-aviso-anotaciones-en-linea"></script>
   <script type="module" src="./mis-organizaciones-acceso.js?v=20261121-historico"></script>
 <style>html:not(.cofrade-verificado) body{visibility:hidden}</style><script defer src="./mobile-nav.js"></script>
-<style>
-.pizarra-push[hidden],.pizarra-push [hidden]{display:none!important}
-.pizarra-push{margin:10px 0 14px;padding:7px 10px;background:#fcf8f2;color:#672530;border:1px solid #e8d4c2;border-radius:11px}
-.pizarra-push-row{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap}
-.pizarra-push-label{display:flex;align-items:center;gap:3px;flex:1 1 auto;min-width:0;font:700 13px/1.3 system-ui,sans-serif}
-.pizarra-push-info{display:inline-grid;place-items:center;flex:none;width:36px;height:36px;padding:0;border:0;background:transparent;color:#782936;cursor:pointer}
-.pizarra-push-info span{display:grid;place-items:center;width:18px;height:18px;border:1px solid currentColor;border-radius:50%;font:700 12px/1 system-ui,sans-serif}
-.pizarra-push-info[aria-expanded="true"] span{background:#782936;color:white}
-.pizarra-push-toggle{border:0;border-radius:9px;min-height:36px;padding:7px 12px;background:#782936;color:white;font:700 12px system-ui,sans-serif;cursor:pointer;white-space:nowrap}
-.pizarra-push-toggle[data-active="true"]{background:#f1e6dd;color:#672530;box-shadow:inset 0 0 0 1px #d8bfb8}
-.pizarra-push-toggle:disabled{opacity:.6;cursor:not-allowed}
-.pizarra-push .pizarra-push-help,.pizarra-push .pizarra-push-status{margin:7px 0 0;padding-top:7px;border-top:1px solid #eadbd2;color:#6b5149;font:12px/1.5 system-ui,sans-serif}
-.pizarra-push .pizarra-push-status{color:#8b3038}.pizarra-push-status:empty{display:none}
-</style>
-<script type="module">
-import {iniciarAvisosPush} from "./push-organizadores.js?v=20261203-push-compacto";
-const activarPizarraPush=()=>{
-  const token=localStorage.getItem("amp_cofrade_token");
-  if(!token||!document.documentElement.classList.contains("cofrade-verificado"))return false;
-  document.getElementById("pizarra-push").hidden=false;
-  iniciarAvisosPush(token);
-  return true;
-};
-if(!activarPizarraPush()){
-  const observador=new MutationObserver(()=>{if(activarPizarraPush())observador.disconnect()});
-  observador.observe(document.documentElement,{attributes:true,attributeFilter:["class"]});
-}
-</script>
 </head>
 <body data-page="home">
   <a class="skip" href="#contenido">Saltar al contenido</a>
@@ -78,14 +50,6 @@ if(!activarPizarraPush()){
       <aside class="mi-pizarra" aria-labelledby="pizarra-titulo">
         <div class="pizarra-heading"><div><p class="eyebrow light">Tu espacio personal</p><h2 id="pizarra-titulo">📋 Mi Pizarra</h2></div><span id="pizarra-count" class="pizarra-count" hidden></span></div>
         <p id="pizarra-saludo" class="pizarra-subtitle" aria-live="polite"></p>
-        <section class="pizarra-push" id="pizarra-push" aria-labelledby="org-push-title" hidden>
-          <div class="pizarra-push-row">
-            <div class="pizarra-push-label"><strong id="org-push-title">🔔 Avisos al móvil</strong><button type="button" class="pizarra-push-info" id="org-push-help-toggle" aria-label="Información sobre avisos" aria-expanded="false" aria-controls="org-push-help"><span aria-hidden="true">i</span></button></div>
-            <button type="button" class="pizarra-push-toggle" id="org-push-toggle" disabled>Comprobando…</button>
-          </div>
-          <p class="pizarra-push-help" id="org-push-help" hidden>Activa los avisos para recibir notificaciones de la Cofradía en este móvil, incluso con la aplicación cerrada. Actualmente se usan para la organización de comidas y pruebas de Administración. En iPhone, abre la aplicación desde su icono de la pantalla de inicio. Si pulsas «Cerrar sesión» en el menú de tu usuario, tendrás que volver a activarlos. No se desactivan al cerrar la aplicación ni cuando caduca tu sesión.</p>
-          <p class="pizarra-push-status" id="org-push-status" role="status" aria-live="polite"></p>
-        </section>
         <div id="pizarra-avisos" class="pizarra-avisos" aria-live="polite"><p class="pizarra-empty">Identifícate para consultar tus pendientes.</p><a class="pizarra-link" href="../acceso.html">🔑 Acceder como cofrade →</a></div>
         <div class="pizarra-economia"><h3>💰 Economía de la cofradía</h3><div class="pizarra-numeros"><div><span>Cuotas recaudadas</span><strong id="pizarra-recaudado">—</strong></div><div><span>Gastos</span><strong id="pizarra-gastos">—</strong></div><div><span>Remanente</span><strong id="pizarra-remanente">—</strong></div></div><div class="pizarra-acciones-economia"><button type="button" id="abrir-detalle-bote" class="pizarra-link pizarra-mis-cuotas">💰 Detalle del bote</button><a class="pizarra-link pizarra-mis-cuotas" href="mis-cuotas.html">💳 Ver mis cuentas</a><a id="pizarra-mis-organizaciones" class="pizarra-link pizarra-mis-cuotas pizarra-mis-organizaciones" href="mis-organizaciones.html" hidden>📚 Mis organizaciones</a></div><p class="pizarra-nota" id="pizarra-economia-nota">Los gastos y el remanente estarán disponibles cuando se complete el registro de tesorería.</p></div>
       </aside>
