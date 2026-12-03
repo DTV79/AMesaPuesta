@@ -43,21 +43,18 @@ function proveedorValido(endpoint:unknown):endpoint is string{
 }
 const claveValida=(v:unknown,min:number,max:number)=>
   typeof v==="string"&&v.length>=min&&v.length<=max&&/^[A-Za-z0-9_-]+$/.test(v);
-async function organizador(token:string){
+async function cofrade(token:string){
   if(!/^[a-f0-9]{64}$/.test(token))return null;
   const {data:sesion,error}=await db.rpc("validar_sesion_cofrade_servidor",{p_token:token});
   if(error||!sesion?.cofrade_id)return null;
-  const {data:pareja,error:fallo}=await db.from("proximos_organizadores")
-    .select("preparacion_id,cofrade_ids")
-    .eq("clave",1).eq("publicado",true).maybeSingle();
-  if(fallo||!pareja||!Array.isArray(pareja.cofrade_ids)||
-      pareja.cofrade_ids.length!==2||
-      !pareja.cofrade_ids.includes(sesion.cofrade_id))return null;
-  return {id:String(sesion.cofrade_id),plan:String(pareja.preparacion_id)};
+  const {data:miembro,error:fallo}=await db.from("cofrades").select("id")
+    .eq("id",sesion.cofrade_id).is("fecha_baja",null).maybeSingle();
+  if(fallo||!miembro)return null;
+  return {id:String(miembro.id)};
 }
 async function registro(req:Request,body:Record<string,unknown>){
-  const actor=await organizador(req.headers.get("x-cofrade-token")||"");
-  if(!actor)return responder({error:"Solo los organizadores pueden configurar estos avisos"},403);
+  const actor=await cofrade(req.headers.get("x-cofrade-token")||"");
+  if(!actor)return responder({error:"Solo los cofrades activos pueden configurar estos avisos"},403);
   const accion=String(body.action||"");
   if(accion==="public-key"){
     const cfg=await config();
@@ -98,19 +95,21 @@ async function registro(req:Request,body:Record<string,unknown>){
   }
   return responder({error:"Acción desconocida"},400);
 }
-async function enviar(subscription:Suscripcion,event:Evento,cfg:Config){
+async function enviar(subscription:Suscripcion,event:Evento|{id:number;tipo:"prueba"},cfg:Config){
   if(!proveedorValido(subscription.endpoint))return {status:0,definitivo:true};
   try{
     const contenido={
       title:"Cofradía A Mesa Puesta",
-      body:event.tipo==="tarea"
+      body:event.tipo==="prueba"
+        ?"¡Las notificaciones de A Mesa Puesta funcionan! Este es un aviso de prueba enviado desde Administración."
+        :event.tipo==="tarea"
         ?"Tienes una nueva tarea de organización. Entra en la Cofradía para verla."
         :"Tienes una nueva anotación de organización. Entra en la Cofradía para verla.",
-      url:"https://dtv79.github.io/AMesaPuesta/v2/organizar-comida.html#anotaciones",
-      tag:"amp-organizacion",
+      url:event.tipo==="prueba"?"https://dtv79.github.io/AMesaPuesta/v2/index.html":"https://dtv79.github.io/AMesaPuesta/v2/organizar-comida.html#anotaciones",
+      tag:event.tipo==="prueba"?"amp-prueba":"amp-organizacion",
     };
     const request=await buildPushPayload(
-      {data:JSON.stringify(contenido),options:{ttl:86400}},
+      {data:JSON.stringify(contenido),options:{ttl:event.tipo==="prueba"?300:86400}},
       {endpoint:subscription.endpoint,expirationTime:null,
        keys:{p256dh:subscription.p256dh,auth:subscription.auth}},
       {subject:"https://dtv79.github.io/AMesaPuesta/",publicKey:cfg.public,privateKey:cfg.private}
@@ -121,6 +120,43 @@ async function enviar(subscription:Suscripcion,event:Evento,cfg:Config){
     console.warn("No se pudo enviar Push:",event.id,String(error).slice(0,120));
     return {status:0,definitivo:false};
   }
+}
+// Prueba individual: solo un administrador autenticado (incluye la exigencia MFA).
+const pruebasRecientes=new Map<string,number>();
+async function pruebaAdmin(req:Request,body:Record<string,unknown>){
+  const token=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");
+  if(!token||!token.includes("."))return responder({error:"Acceso no autorizado"},403);
+  const usuario=createClient(API!, "sb_publishable_ij3sYbyMrLI2B34OOYt6JA_Aez1R2cJ", {
+    auth:{persistSession:false,autoRefreshToken:false},
+    global:{headers:{Authorization:"Bearer "+token}}
+  });
+  const {data:identidad,error:sesionError}=await usuario.auth.getUser(token);
+  if(sesionError||!identidad?.user)return responder({error:"Acceso no autorizado"},403);
+  const {data:admin,error:adminError}=await usuario.rpc("soy_admin_cofradia");
+  if(adminError||admin!==true)return responder({error:"Acceso no autorizado"},403);
+  const id=body.cofrade_id;
+  if(typeof id!=="string"||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id))
+    return responder({error:"Cofrade inválido"},400);
+  const {data:miembro,error:fallo}=await db.from("cofrades").select("id")
+    .eq("id",id).is("fecha_baja",null).maybeSingle();
+  if(fallo)throw fallo;
+  if(!miembro)return responder({error:"Cofrade no activo"},404);
+  const {data:suscripciones,error}=await db.from("push_suscripciones_organizacion")
+    .select("id,cofrade_id,endpoint,p256dh,auth").eq("cofrade_id",id).eq("activo",true).limit(8);
+  if(error)throw error;
+  const lista=(suscripciones||[]) as Suscripcion[];
+  if(!lista.length)return responder({error:"El cofrade debe activar primero los avisos desde su móvil."},409);
+  const ahora=Date.now();
+  for(const [k,v] of pruebasRecientes)if(ahora-v>30000)pruebasRecientes.delete(k);
+  if(ahora-(pruebasRecientes.get(id)||0)<30000)return responder({error:"Ya se ha enviado una prueba recientemente."},429);
+  pruebasRecientes.set(id,ahora);
+  const cfg=await config();
+  const resultados=await Promise.all(lista.map(s=>enviar(s,{id:0,tipo:"prueba"},cfg)));
+  const invalidos=lista.filter((_,i)=>resultados[i].definitivo).map(s=>s.id);
+  if(invalidos.length)await db.from("push_suscripciones_organizacion")
+    .update({activo:false,actualizado_en:new Date().toISOString()}).in("id",invalidos);
+  const enviados=resultados.filter(r=>r.status>=200&&r.status<300).length;
+  return responder({ok:true,enviados,dispositivos:lista.length,invalidos:invalidos.length});
 }
 async function despachar(req:Request,body:Record<string,unknown>){
   const cfg=await config();
@@ -174,6 +210,7 @@ Deno.serve(async(req:Request)=>{
     if(!body||typeof body!=="object"||Array.isArray(body))
       return responder({error:"Solicitud inválida"},400);
     if(body.action==="dispatch")return await despachar(req,body);
+    if(body.action==="admin-test")return await pruebaAdmin(req,body);
     return await registro(req,body);
   }catch(error){
     console.error("Servicio Push:",String(error).slice(0,180));
