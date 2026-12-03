@@ -32,29 +32,31 @@ function mensaje(error){
   if(error?.name==="AbortError")return "No se pudo activar en este momento. Prueba de nuevo.";
   return error?.message||"No se pudieron configurar los avisos.";
 }
-export async function iniciarAvisosPush(token){
-  const boton=$("org-push-toggle"),estado=$("org-push-status");
-  if(!boton||!estado)return;
-  const info=$("org-push-help-toggle"),ayuda=$("org-push-help"),titulo=$("org-push-title");
+export async function iniciarAvisosPush(token,prefijo="org-push"){
+  const boton=$(prefijo+"-toggle"),estado=$(prefijo+"-status");
+  if(!boton||!estado||boton.dataset.pushIniciado==="1")return;
+  boton.dataset.pushIniciado="1";
+  const enMenu=prefijo==="menu-push";
+  const info=$(prefijo+"-help-toggle"),ayuda=$(prefijo+"-help"),titulo=$(prefijo+"-title");
   if(info&&ayuda)info.onclick=()=>{
     const abierto=info.getAttribute("aria-expanded")==="true";
     info.setAttribute("aria-expanded",String(!abierto));
     ayuda.hidden=abierto;
   };
   if(!soportado()&&!(esAppleMovil()&&!comoApp())){
-    boton.textContent="No disponibles";
+    boton.textContent=enMenu?"🔔 Avisos no disponibles":"No disponibles";
     boton.disabled=true;
     estado.textContent="Este navegador no admite notificaciones Push. Prueba con la aplicación instalada en un iPhone o con Chrome en Android.";
     return;
   }
   if(esAppleMovil()&&!comoApp()){
-    boton.textContent="Instalar app";
+    boton.textContent=enMenu?"🔔 Instalar app para avisos":"Instalar app";
     boton.disabled=true;
     estado.textContent="En iPhone o iPad, abre la Cofradía desde su icono de la pantalla de inicio para poder activar avisos.";
     return;
   }
   if(Notification.permission==="denied"){
-    boton.textContent="Bloqueados";
+    boton.textContent=enMenu?"🔔 Avisos bloqueados":"Bloqueados";
     boton.disabled=true;
     estado.textContent="Debes permitir las notificaciones de A Mesa Puesta desde Ajustes del dispositivo.";
     return;
@@ -62,7 +64,7 @@ export async function iniciarAvisosPush(token){
   let activo=false,bloqueado=false,registro=null,suscripcion=null;
   function pintar(){
     boton.disabled=bloqueado;
-    boton.textContent=bloqueado?"Configurando…":activo?"Desactivar":"Activar";
+    boton.textContent=bloqueado?"Configurando…":enMenu?(activo?"🔕 Desactivar avisos":"🔔 Activar avisos"):(activo?"Desactivar":"Activar");
     boton.setAttribute("aria-label",bloqueado?"Configurando avisos":activo?"Desactivar avisos al móvil":"Activar avisos al móvil");
     boton.dataset.active=String(activo);
     if(titulo)titulo.textContent=activo?"🔔 Avisos activos":"🔔 Avisos al móvil";
