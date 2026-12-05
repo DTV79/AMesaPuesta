@@ -10,11 +10,20 @@
   <link rel="preload" href="https://raw.githubusercontent.com/DTV79/AMesaPuesta/53b6073bb0bab12113dc6a1ba52bc687ac39b9bc/docs/Fotos/logo-cangrejo.png" as="image">
   <link rel="stylesheet" href="./styles.css?v=20261123-aviso-anotaciones-en-linea">
   <script src="./scroll-top.js" defer></script>
-  <script type="module" src="./app.js?v=20261117-acceso-valorar"></script>
+  <script type="module" src="./app.js?v=20261205-valoraciones-portada"></script>
   <script defer src="./acceso-cofrade.js?v=20261203-ayuda-avisos"></script>
   <script defer src="./mi-pizarra.js?v=20261123-aviso-anotaciones-en-linea"></script>
   <script type="module" src="./mis-organizaciones-acceso.js?v=20261121-historico"></script>
 <style>html:not(.cofrade-verificado) body{visibility:hidden}</style><script defer src="./mobile-nav.js"></script>
+<style>
+.card-meta{flex-wrap:wrap}
+.card-meta .card-rating{display:inline-flex;align-items:center;gap:6px;flex-shrink:0;white-space:nowrap;margin-left:auto;line-height:1.35;letter-spacing:0}
+.card-rating .rating-stars-precise{display:inline-flex;align-items:center;gap:2px;line-height:1;font-size:15px;letter-spacing:0}
+.card-rating .rating-star{position:relative;display:inline-block;width:1em;height:1em;line-height:1;flex:none}
+.card-rating .rating-star-base{display:block;color:#ded4c7;line-height:1}
+.card-rating .rating-star-fill{position:absolute;top:0;left:0;display:block;white-space:nowrap;overflow:hidden;color:#b07b34;line-height:1}
+.card-rating .rating-exacta{color:#734a31;font:700 12px/1.35 system-ui,sans-serif;letter-spacing:0}
+</style>
 </head>
 <body data-page="home">
   <a class="skip" href="#contenido">Saltar al contenido</a>
