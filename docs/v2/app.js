@@ -140,6 +140,23 @@ async function consultarHistorial() {
     return list.filter(x=>x&&x.codigo&&x.fecha&&x.restaurante);
   } finally {clearTimeout(timer);}
 }
+function pintarNotaComida(stars,m){
+  const estadoValoracion=valoracionesDisponibles.get(m.codigo);
+  const nota=estadoValoracion?.media_general;
+  const notaFinal=estadoValoracion&&Number(estadoValoracion.votos)>0&&nota!=null&&Number.isFinite(Number(nota)) ? Number(nota) : null;
+  stars.replaceChildren();
+  stars.removeAttribute('title');
+  if(notaFinal!==null){
+    const notaExacta=notaFinal.toLocaleString('es-ES',{minimumFractionDigits:1,maximumFractionDigits:1});
+    stars.append(estrellasConMitades(notaFinal),el('span','rating-exacta',notaExacta+'/5'));
+    stars.title='Media de los cofrades: '+notaExacta+'/5';
+    stars.setAttribute('aria-label','Media de los cofrades: '+notaExacta+' de 5');
+  }else{
+    stars.textContent=estrellas(m.valoracion);
+    stars.setAttribute('aria-label',Number(m.valoracion)>0?'Valoración '+String(m.valoracion)+' de 5':'Sin valoración');
+  }
+  stars.setAttribute('role','img');
+}
 function resumenCard(m) {
   const card=el('article','meal-card');
   const cover=foto(m,'card-image');
@@ -147,8 +164,9 @@ function resumenCard(m) {
   const body=el('div','card-body');
   const meta=el('div','card-meta');
   meta.append(el('span','',esProxima(m) ? '📅 Próxima comida' : 'Un encuentro para recordar'));
-  const rating=el('span','',estrellas(m.valoracion));
-  rating.setAttribute('aria-label','Valoración '+String(m.valoracion||0)+' de 5');
+  const rating=el('span','card-rating');
+  rating.dataset.codigo=m.codigo;
+  pintarNotaComida(rating,m);
   meta.append(rating);
   body.append(meta,el('h3','',m.restaurante));
   body.append(el('p','summary',txt(m.comentario)||direccionVisible(m.direccion)||'Otra mesa para recordar.'));
@@ -602,20 +620,8 @@ function historialCard(m) {
   card.id=m.codigo;
   const cover=foto(m,'history-photo');
   const contenido=el('div','history-content');
-  const estadoValoracion=valoracionesDisponibles.get(m.codigo);
-  const notaFinal=estadoValoracion&&Number(estadoValoracion.votos)>0&&Number.isFinite(Number(estadoValoracion.media_general)) ? Number(estadoValoracion.media_general) : null;
-  // Se conserva la valoración histórica hasta que existan votos de cofrades.
   const stars=el('div','rating rating-restaurante');
-  if(notaFinal!==null){
-    const notaExacta=notaFinal.toLocaleString('es-ES',{minimumFractionDigits:1,maximumFractionDigits:1});
-    stars.append(estrellasConMitades(notaFinal),el('span','rating-exacta',notaExacta+'/5'));
-    stars.title='Media de los cofrades: '+notaExacta+'/5';
-    stars.setAttribute('aria-label','Media de los cofrades: '+notaExacta+' de 5');
-  }else{
-    stars.textContent=estrellas(m.valoracion);
-    stars.setAttribute('aria-label','Valoración '+String(m.valoracion||0)+' de 5');
-  }
-  stars.setAttribute('role','img');
+  pintarNotaComida(stars,m);
 
   const cabecera=el('div','meal-heading');
   const titulos=el('div','meal-heading-titles');
@@ -810,11 +816,20 @@ async function renderAgenda(){
 }
 
 async function actualizarValoracionesEnPantalla(){
-  if(document.body.dataset.page!=='restaurantes'||document.hidden)return;
+  const pagina=document.body.dataset.page;
+  if(!['home','restaurantes'].includes(pagina)||document.hidden)return;
   try{
     const anterior=JSON.stringify([...valoracionesDisponibles]);
     await cargarEstadoValoraciones();
     if(JSON.stringify([...valoracionesDisponibles])===anterior)return;
+    if(pagina==='home'){
+      const porCodigo=new Map(comidas.map(m=>[m.codigo,m]));
+      for(const rating of document.querySelectorAll('.card-rating[data-codigo]')){
+        const comida=porCodigo.get(rating.dataset.codigo);
+        if(comida)pintarNotaComida(rating,comida);
+      }
+      return;
+    }
     for(const comida of comidas){
       const actual=document.getElementById(comida.codigo);
       if(!actual)continue;
@@ -919,8 +934,12 @@ async function iniciar() {
           :Promise.resolve()
       ]);
     }catch(e){console.warn('Fotografías nuevas no disponibles; se mantiene el histórico',e);}
-    if(document.body.dataset.page==='restaurantes'){try{await cargarEstadoValoraciones()}catch(e){console.warn('Valoraciones no disponibles',e);}}
-    if(document.body.dataset.page==='home')renderHome();
+    if(['home','restaurantes'].includes(document.body.dataset.page)){try{await cargarEstadoValoraciones()}catch(e){console.warn('Valoraciones no disponibles',e);}}
+    if(document.body.dataset.page==='home'){
+      renderHome();
+      setInterval(actualizarValoracionesEnPantalla,15000);
+      document.addEventListener('visibilitychange',()=>{if(!document.hidden)actualizarValoracionesEnPantalla()});
+    }
     else if(document.body.dataset.page==='restaurantes')iniciarRestaurantes();
   }catch(error){
     console.error('Historial no disponible:',error);
